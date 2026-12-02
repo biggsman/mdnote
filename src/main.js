@@ -59,6 +59,8 @@ const state = {
 const $ = (id) => document.getElementById(id);
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 const appWindow = isTauri() ? getCurrentWindow() : null;
+// 창 제목에 붙일 버전 (tauri.conf.json 의 version)
+let appVersion = "";
 
 const basename = (p) => p.split(/[\\/]/).pop();
 const dirname = (p) => p.replace(/[\\/][^\\/]*$/, "");
@@ -213,7 +215,7 @@ function applyTheme() {
 /* ---------------- 상태 표시 ---------------- */
 
 function updateTitle() {
-  const title = `${state.dirty ? "● " : ""}${docName()} - ${t("app")}`;
+  const title = `${state.dirty ? "● " : ""}${docName()} - ${t("app")}${appVersion ? `  v${appVersion}` : ""}`;
   document.title = title;
   appWindow?.setTitle(title).catch(() => {});
   $("status-path").textContent = state.filePath ?? t("newDocStatus");
@@ -1127,6 +1129,7 @@ async function init() {
   applyStaticTexts();
   renderTree(null);
   if (appWindow) {
+    appVersion = await getVersion().catch(() => "");
     await buildMenu();
     applyTheme();
   }
