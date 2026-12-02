@@ -13,6 +13,7 @@ The user interface is available in Korean and English.
 - New document (opens in a new window, so several documents can be edited at once) / Open / Save / Save As
 - Left sidebar shows the `.md` file tree of the folder containing the open file (click the folder name at the bottom to open another folder)
 - **Unsaved (●)** indicator in the title bar and status bar; asks before discarding changes when opening another file or closing a window
+- Open PDF files (File → Open, or drag and drop) in a separate read-only window
 - `.md` / `.markdown` file association — double-click in Explorer to open in Geuldam
 - Print — prints only the document content in a clean light theme (can also save as PDF)
 - Export — PDF, HTML (single file with images embedded), image (PNG), Word (.docx), RTF, plain text (.txt, Markdown symbols removed)
