@@ -30,7 +30,15 @@ const mdFilters = () => [
   { name: "Markdown", extensions: ["md", "markdown"] },
   { name: t("allFiles"), extensions: ["*"] },
 ];
+// 열기 창에서는 PDF 도 고를 수 있다. (PDF 는 보기 전용 새 창으로 연다)
+const openFilters = () => [
+  { name: t("openableFiles"), extensions: ["md", "markdown", "pdf"] },
+  { name: "Markdown", extensions: ["md", "markdown"] },
+  { name: "PDF", extensions: ["pdf"] },
+  { name: t("allFiles"), extensions: ["*"] },
+];
 const MD_EXT = /\.(md|markdown|mdown|mkd)$/i;
+const PDF_EXT = /\.pdf$/i;
 const IMAGE_EXTS = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp"];
 const IMAGE_EXT = new RegExp(`\\.(${IMAGE_EXTS.join("|")})$`, "i");
 const SIDEBAR_KEY = "mdnote.sidebarHidden";
@@ -287,6 +295,20 @@ async function newDocument() {
   win.once("tauri://error", (e) => showError(t("newWindowError", { e: e.payload })));
 }
 
+/** PDF 는 편집하지 않고 새 창에서 WebView2 의 PDF 보기로 연다. */
+async function openPdf(path) {
+  const size = await appWindow.innerSize().then((s) => s.toLogical(window.devicePixelRatio)).catch(() => null);
+  const win = new WebviewWindow(`pdf-${Date.now()}`, {
+    url: convertFileSrc(path),
+    title: `${basename(path)} - ${t("app")}`,
+    width: size?.width ?? 825,
+    height: size?.height ?? 760,
+    minWidth: 480,
+    minHeight: 320,
+  });
+  win.once("tauri://error", (e) => showError(t("newWindowError", { e: e.payload })));
+}
+
 async function loadFile(path) {
   const content = await invoke("read_file", { path });
   state.filePath = path;
@@ -303,14 +325,16 @@ function isInside(path, folder) {
 }
 
 async function openFile() {
-  if (!(await confirmDiscard())) return;
   const path = await openDialog({
     multiple: false,
     directory: false,
-    filters: mdFilters(),
+    filters: openFilters(),
     defaultPath: state.filePath ? dirname(state.filePath) : (state.folder ?? undefined),
   });
-  if (path) await loadFile(path);
+  if (!path) return;
+  if (PDF_EXT.test(path)) return await openPdf(path);
+  if (!(await confirmDiscard())) return;
+  await loadFile(path);
 }
 
 async function openPath(path) {
@@ -1095,7 +1119,7 @@ function bindEvents() {
     }
   });
 
-  // 끌어다 놓기: 이미지는 놓은 위치에 삽입, .md 는 열기, 폴더는 사이드바에 열기. 그 밖의 파일은 무시.
+  // 끌어다 놓기: 이미지는 놓은 위치에 삽입, .md 는 열기, .pdf 는 새 창으로 보기, 폴더는 사이드바에 열기. 그 밖의 파일은 무시.
   getCurrentWebview().onDragDropEvent((event) => {
     if (event.payload.type !== "drop") return;
     const paths = event.payload.paths ?? [];
@@ -1108,6 +1132,11 @@ function bindEvents() {
     const md = paths.find((p) => MD_EXT.test(p));
     if (md) {
       actions.openPath(md);
+      return;
+    }
+    const pdf = paths.find((p) => PDF_EXT.test(p));
+    if (pdf) {
+      openPdf(pdf).catch(showError);
       return;
     }
     const dir = paths.find((p) => !/\.[^\\/.]+$/.test(p));
@@ -1143,7 +1172,8 @@ async function init() {
   // 사이드바에는 연 파일의 폴더만 보여 준다. (loadFile 이 설정)
   if (startupFile) {
     try {
-      await loadFile(startupFile);
+      if (PDF_EXT.test(startupFile)) await openPdf(startupFile);
+      else await loadFile(startupFile);
     } catch (err) {
       await showError(err);
     }
