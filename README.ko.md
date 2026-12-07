@@ -4,7 +4,7 @@
 
 Typora 스타일의 가벼운 마크다운 편집기입니다.
 [Tauri 2](https://tauri.app) + Vite(바닐라 JS)로 만들었습니다.
-편집기는 [Vditor](https://github.com/Vanessa219/vditor) 3.11.3(MIT)의 소스를 가져와 `src/vditor` 에서 글담에 맞게 고쳐 씁니다.
+편집기는 [Vditor](https://github.com/Vanessa219/vditor) 3.11.3(MIT)의 소스를 가져와 `src/vditor` 에서 글담에 맞게 고쳤습니다.
 
 ## 기능
 
