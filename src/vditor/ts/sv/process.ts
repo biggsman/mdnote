@@ -9,6 +9,31 @@ import {inputEvent} from "./inputEvent";
 import {combineFootnote} from "./combineFootnote";
 
 
+// 글담: Lute 의 SpinVditorSVDOM 은 코드 블록 안 줄 앞 공백·탭을 지운다.
+// 코드 줄의 앞 공백을 Lute 가 건드리지 않는 문자로 바꿔 넘기고, 결과에서 되돌린다.
+const CODE_SPACE = "\ue000";
+const CODE_TAB = "\ue001";
+const spinSV = (vditor: IVditor, text: string) => {
+    let fence = "";
+    const protectedText = text.split("\n").map((line) => {
+        const mark = line.match(/^\s*(`{3,}|~{3,})/);
+        if (mark) {
+            if (!fence) {
+                fence = mark[1];
+            } else if (mark[1][0] === fence[0] && mark[1].length >= fence.length) {
+                fence = "";
+            }
+            return line;
+        }
+        if (!fence) {
+            return line;
+        }
+        return line.replace(/^[ \t]+/, (indent) => indent.replace(/ /g, CODE_SPACE).replace(/\t/g, CODE_TAB));
+    }).join("\n");
+    return vditor.lute.SpinVditorSVDOM(protectedText)
+        .replace(new RegExp(CODE_SPACE, "g"), " ").replace(new RegExp(CODE_TAB, "g"), "\t");
+};
+
 export const processPaste = (vditor: IVditor, text: string) => {
     const range = getEditorRange(vditor);
     range.extractContents();
@@ -18,7 +43,7 @@ export const processPaste = (vditor: IVditor, text: string) => {
     if (!blockElement) {
         blockElement = vditor.sv.element;
     }
-    let spinHTML = vditor.lute.SpinVditorSVDOM(blockElement.textContent)
+    let spinHTML = spinSV(vditor, blockElement.textContent)
     spinHTML = "<div data-block='0'>" +
         spinHTML.replace(/<span data-type="newline"><br \/><span style="display: none">\n<\/span><\/span><span data-type="newline"><br \/><span style="display: none">\n<\/span><\/span></g, '<span data-type="newline"><br /><span style="display: none">\n</span></span><span data-type="newline"><br /><span style="display: none">\n</span></span></div><div data-block="0"><') +
         "</div>";
@@ -53,7 +78,7 @@ export const getSideByType = (spanNode: Node, type: string, isPrevious = true) =
 
 export const processSpinVditorSVDOM = (html: string, vditor: IVditor) => {
     log("SpinVditorSVDOM", html, "argument", vditor.options.debugger);
-    const spinHTML = vditor.lute.SpinVditorSVDOM(html)
+    const spinHTML = spinSV(vditor, html)
     html = "<div data-block='0'>" +
         spinHTML.replace(/<span data-type="newline"><br \/><span style="display: none">\n<\/span><\/span><span data-type="newline"><br \/><span style="display: none">\n<\/span><\/span></g, '<span data-type="newline"><br /><span style="display: none">\n</span></span><span data-type="newline"><br /><span style="display: none">\n</span></span></div><div data-block="0"><') +
         "</div>";

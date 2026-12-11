@@ -7,6 +7,7 @@ import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getVersion } from "@tauri-apps/api/app";
 import * as dialog from "@tauri-apps/plugin-dialog";
+import * as DiffMatchPatch from "diff-match-patch";
 
 // Ctrl+S 처럼 키로 연 Windows 대화상자에서 마우스 포인터가 숨겨진 채 남아
 // 버튼을 누를 수 없는 일이 있어, 대화상자를 열기 전후로 포인터를 되살린다.
@@ -56,6 +57,8 @@ const state = {
   mode: "ir", // "ir" | "sv"(원문)
   filePath: null,
   savedContent: "",
+  // 파일에 실제로 저장돼 있는 글자. 편집하지 않은 부분은 이 글자 그대로 저장한다.
+  savedRaw: "",
   dirty: false,
   folder: null,
   expanded: new Set(),
@@ -149,7 +152,45 @@ function createEditor(value) {
 }
 
 function getValue() {
-  return state.vditor ? restoreIndent(state.vditor.getValue()) : "";
+  return state.vditor ? fixTableGap(restoreIndent(state.vditor.getValue())) : "";
+}
+
+/** 편집기(Lute)가 표 앞에 빈 줄을 하나 더 넣는 것을 되돌린다. (코드·수식 블록 안은 그대로) */
+function fixTableGap(markdown) {
+  let fence = null;
+  const out = [];
+  for (const line of markdown.split("\n")) {
+    const mark = line.match(/^\s*(`{3,}|~{3,}|\$\$)/)?.[1];
+    if (mark) {
+      if (!fence) fence = mark;
+      else if (mark[0] === fence[0] && mark.length >= fence.length) fence = null;
+    } else if (!fence && /^\s*\|/.test(line) && out.length >= 2 && out.at(-1) === "" && out.at(-2) === "") {
+      out.pop();
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
+/*
+ * 저장할 글자: 편집기는 문서를 다시 쓰면서 목록 사이 빈 줄 같은 모양을 바꾼다(정규화).
+ * Typora 처럼 고치지 않은 부분은 파일의 원래 글자를 그대로 두기 위해,
+ * 열었을 때(정규화된) 내용과 지금 내용의 차이만 원래 파일 글자에 적용한다.
+ * 차이를 깔끔하게 적용할 수 없으면 지금 내용을 그대로 저장한다.
+ */
+const dmp = new DiffMatchPatch.diff_match_patch();
+function documentText() {
+  const value = getValue();
+  if (value === state.savedContent) return state.savedRaw;
+  // Windows 줄바꿈(CRLF) 파일은 줄바꿈도 그대로 유지한다.
+  const crlf = state.savedRaw.includes("\r\n");
+  const raw = crlf ? state.savedRaw.replace(/\r\n/g, "\n") : state.savedRaw;
+  let text = value;
+  if (raw !== state.savedContent) {
+    const [patched, applied] = dmp.patch_apply(dmp.patch_make(state.savedContent, value), raw);
+    if (applied.every(Boolean)) text = patched;
+  }
+  return crlf ? text.replace(/\n/g, "\r\n") : text;
 }
 
 /*
@@ -228,6 +269,7 @@ function setContent(markdown) {
   state.vditor.setValue(protectIndent(markdown), true);
   // Vditor(Lute)가 정규화한 값을 기준으로 저장 여부를 판단한다.
   state.savedContent = getValue();
+  state.savedRaw = markdown;
   state.dirty = false;
   updateTitle();
   updateCount();
@@ -383,10 +425,12 @@ async function openPath(path) {
 }
 
 async function writeTo(path) {
-  const content = getValue();
+  const value = getValue();
+  const content = documentText();
   await invoke("write_file", { path, content });
   state.filePath = path;
-  state.savedContent = content;
+  state.savedContent = value;
+  state.savedRaw = content;
   state.dirty = computeDirty();
   updateTitle();
 }
