@@ -1,5 +1,7 @@
 export const setLute = (options: ILuteOptions) => {
     const lute: Lute = Lute.New();
+    // 글담: Typora 처럼 공백 4칸 들여쓰기는 코드블록으로 보지 않는다. (코드블록은 ``` 로만)
+    lute.SetIndentCodeBlock(false);
     lute.PutEmojis(options.emojis);
     lute.SetEmojiSite(options.emojiSite);
     lute.SetHeadingAnchor(options.headingAnchor);

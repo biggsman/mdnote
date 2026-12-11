@@ -116,7 +116,7 @@ function createEditor(value) {
       cdn: VDITOR_CDN,
       lang: getLang() === "en" ? "en_US" : "ko_KR",
       mode: state.mode,
-      value,
+      value: protectIndent(value),
       height: "100%",
       width: "100%",
       theme: dark ? "dark" : "classic",
@@ -149,7 +149,46 @@ function createEditor(value) {
 }
 
 function getValue() {
-  return state.vditor ? state.vditor.getValue() : "";
+  return state.vditor ? restoreIndent(state.vditor.getValue()) : "";
+}
+
+/*
+ * 줄 앞 공백 보존: 마크다운 규칙은 문단 줄 앞의 공백을 지워서, 그대로 두면 화면에서 사라지고
+ * 저장할 때 파일에서도 지워진다. Typora 처럼 남기기 위해 편집기에 넣을 때 문단 줄 앞의
+ * 공백·탭을 규칙이 건드리지 않는 문자(NBSP, FIGURE SPACE)로 바꾸고, 꺼낼 때 되돌린다.
+ * 목록·인용·표·제목·HTML·각주와 코드/수식 블록 안의 줄은 들여쓰기에 뜻이 있어 손대지 않는다.
+ */
+const INDENT_SPACE = "\u00a0";
+const INDENT_TAB = "\u2007";
+
+function protectIndent(markdown) {
+  let fence = null;
+  let inList = false;
+  return markdown.split("\n").map((line) => {
+    const mark = line.match(/^\s*(`{3,}|~{3,}|\$\$)/)?.[1];
+    if (mark) {
+      if (!fence) fence = mark;
+      else if (mark[0] === fence[0] && mark.length >= fence.length) fence = null;
+      return line;
+    }
+    if (fence || line.trim() === "") return line;
+    const body = line.replace(/^[ \t]+/, "");
+    if (/^([-*+]|\d+[.)])([ \t]|$)/.test(body)) {
+      inList = true;
+      return line;
+    }
+    if (body === line) {
+      inList = false;
+      return line;
+    }
+    if (inList || /^(>|\||#|<|\[\^)/.test(body)) return line;
+    const indent = line.slice(0, line.length - body.length);
+    return indent.replace(/ /g, INDENT_SPACE).replace(/\t/g, INDENT_TAB) + body;
+  }).join("\n");
+}
+
+function restoreIndent(markdown) {
+  return markdown.replace(/^[\u00a0\u2007]+/gm, (s) => s.replace(/\u00a0/g, " ").replace(/\u2007/g, "\t"));
 }
 
 /** 마지막 저장 이후 실제로 바뀐 내용이 있는지 확인한다. */
@@ -186,7 +225,7 @@ function scheduleInputCheck() {
 }
 
 function setContent(markdown) {
-  state.vditor.setValue(markdown, true);
+  state.vditor.setValue(protectIndent(markdown), true);
   // Vditor(Lute)가 정규화한 값을 기준으로 저장 여부를 판단한다.
   state.savedContent = getValue();
   state.dirty = false;
