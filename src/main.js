@@ -177,20 +177,60 @@ function fixTableGap(markdown) {
  * Typora 처럼 고치지 않은 부분은 파일의 원래 글자를 그대로 두기 위해,
  * 열었을 때(정규화된) 내용과 지금 내용의 차이만 원래 파일 글자에 적용한다.
  * 차이를 깔끔하게 적용할 수 없으면 지금 내용을 그대로 저장한다.
+ * 표는 손대지 않았어도 저장할 때마다 모두 반듯하게 정렬한다. (편집기가 정렬한 표로 바꿔 끼움)
  */
 const dmp = new DiffMatchPatch.diff_match_patch();
 function documentText() {
   const value = getValue();
-  if (value === state.savedContent) return state.savedRaw;
   // Windows 줄바꿈(CRLF) 파일은 줄바꿈도 그대로 유지한다.
   const crlf = state.savedRaw.includes("\r\n");
   const raw = crlf ? state.savedRaw.replace(/\r\n/g, "\n") : state.savedRaw;
   let text = value;
-  if (raw !== state.savedContent) {
+  if (value === state.savedContent) {
+    text = raw;
+  } else if (raw !== state.savedContent) {
     const [patched, applied] = dmp.patch_apply(dmp.patch_make(state.savedContent, value), raw);
     if (applied.every(Boolean)) text = patched;
   }
+  text = alignTables(text, value);
   return crlf ? text.replace(/\n/g, "\r\n") : text;
+}
+
+/** 코드·수식 블록 밖에 있는 표의 줄 범위 [시작, 끝) 목록. 표 = 머리 줄 + 구분 줄 + 이어지는 | 줄 */
+function findTables(lines) {
+  const tables = [];
+  let fence = null;
+  for (let i = 0; i < lines.length; i++) {
+    const mark = lines[i].match(/^\s*(`{3,}|~{3,}|\$\$)/)?.[1];
+    if (mark) {
+      if (!fence) fence = mark;
+      else if (mark[0] === fence[0] && mark.length >= fence.length) fence = null;
+      continue;
+    }
+    if (fence || !lines[i].includes("|")) continue;
+    const delimiter = lines[i + 1] ?? "";
+    if (!delimiter.includes("|") || !/^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(delimiter)) continue;
+    let end = i + 2;
+    while (end < lines.length && lines[end].trim() !== "" && lines[end].includes("|")) end++;
+    tables.push([i, end]);
+    i = end - 1;
+  }
+  return tables;
+}
+
+/** text 의 표들을 편집기가 정렬한 표(aligned 안의 같은 순서 표)로 바꾼다. 표 수가 다르면 그대로 둔다. */
+function alignTables(text, aligned) {
+  const lines = text.split("\n");
+  const alignedLines = aligned.split("\n");
+  const mine = findTables(lines);
+  const theirs = findTables(alignedLines);
+  if (!mine.length || mine.length !== theirs.length) return text;
+  for (let k = mine.length - 1; k >= 0; k--) {
+    const [s, e] = mine[k];
+    const [as, ae] = theirs[k];
+    lines.splice(s, e - s, ...alignedLines.slice(as, ae));
+  }
+  return lines.join("\n");
 }
 
 /*
