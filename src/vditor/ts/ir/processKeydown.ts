@@ -159,6 +159,17 @@ export const processKeydown = (vditor: IVditor, event: KeyboardEvent) => {
 
     const headingElement = hasClosestByHeadings(startContainer);
     if (headingElement) {
+        // 글담: '#' 표시를 숨겼으므로, 제목 맨 앞에서 Backspace 를 누르면 Typora 처럼 일반 문단으로 바꾼다.
+        if (event.key === "Backspace" && !isCtrl(event) && !event.shiftKey && !event.altKey && range.toString() === "") {
+            const headingMarkerElement = headingElement.querySelector(".vditor-ir__marker--heading");
+            if (headingMarkerElement &&
+                getSelectPosition(headingElement, vditor.ir.element, range).start <= headingMarkerElement.textContent.length) {
+                processHeading(vditor, "");
+                event.preventDefault();
+                return true;
+            }
+        }
+
         // enter++: 标题变大
         if (matchHotKey("⌘=", event)) {
             const headingMarkerElement = headingElement.querySelector(".vditor-ir__marker--heading");

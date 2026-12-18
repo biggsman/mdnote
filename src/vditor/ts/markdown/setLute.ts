@@ -5,7 +5,10 @@ export const setLute = (options: ILuteOptions) => {
     lute.PutEmojis(options.emojis);
     lute.SetEmojiSite(options.emojiSite);
     lute.SetHeadingAnchor(options.headingAnchor);
-    lute.SetInlineMathAllowDigitAfterOpenMarker(options.inlineMathDigit);
+    // 글담: '$40.0\,\text{mg/L}$' 처럼 숫자로 시작하는 인라인 수식도 수식으로 본다.
+    lute.SetInlineMathAllowDigitAfterOpenMarker(true);
+    // 글담: Typora 처럼 취소선은 '~~' 두 개로만. ('1~12장·부록 A~C' 의 '~' 를 취소선으로 보지 않는다)
+    lute.SetGFMStrikethrough1(false);
     lute.SetAutoSpace(options.autoSpace);
     lute.SetCallout(options.callout);
     lute.SetToC(options.toc);

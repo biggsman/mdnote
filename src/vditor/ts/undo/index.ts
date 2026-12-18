@@ -27,6 +27,9 @@ class Undo {
         // 글담: Vite 에서도 동작하도록 이름 있는 내보내기로 생성한다.
         // @ts-ignore
         this.dmp = new DiffMatchPatch.diff_match_patch();
+        // 글담: 큰 문서에서 되돌리기 기록용 비교가 1초(기본값)까지 걸려 입력이 멈추므로 0.1초로 줄인다.
+        // (시간이 다 되면 덜 촘촘한 비교 결과를 쓰지만 되돌리기는 그대로 정확하다)
+        this.dmp.Diff_Timeout = 0.1;
     }
 
     public clearStack(vditor: IVditor) {

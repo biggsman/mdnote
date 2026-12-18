@@ -273,8 +273,7 @@ function restoreIndent(markdown) {
 }
 
 /** 마지막 저장 이후 실제로 바뀐 내용이 있는지 확인한다. */
-function computeDirty() {
-  const value = getValue();
+function computeDirty(value = getValue()) {
   // 저장한 적 없는 새 문서가 비어 있으면 저장할 내용이 없다.
   if (!state.filePath && value.trim() === "") return false;
   // Vditor 가 끝에 붙이는 줄바꿈 차이는 변경으로 보지 않는다.
@@ -283,8 +282,8 @@ function computeDirty() {
 }
 
 /** 현재 내용과 마지막 저장 내용을 비교해 '저장 안 됨' 상태를 갱신한다. */
-function refreshDirty() {
-  const dirty = computeDirty();
+function refreshDirty(value) {
+  const dirty = computeDirty(value);
   if (dirty !== state.dirty) {
     state.dirty = dirty;
     updateTitle();
@@ -292,17 +291,31 @@ function refreshDirty() {
   return dirty;
 }
 
-function onInput() {
-  refreshDirty();
-  updateCount();
+// 문서 전체를 마크다운으로 바꾸는 getValue() 는 큰 문서에서 1초 넘게 걸린다.
+// 그래서 Vditor 가 넘겨 주는 값을 그대로 쓰고, 한 번 구한 값으로 저장 여부와 글자 수를 함께 갱신한다.
+let vditorInputAt = 0;
+function onInput(value) {
+  if (typeof value === "string") {
+    vditorInputAt = Date.now();
+    value = fixTableGap(restoreIndent(value));
+  } else {
+    value = getValue();
+  }
+  refreshDirty(value);
+  updateCount(value);
   scheduleOutline();
 }
 
-// Vditor 의 input 콜백은 undoDelay 만큼 늦게 오므로 직접 입력 이벤트도 감시한다.
+// Vditor 의 input 콜백은 undoDelay(0.8초) 뒤에 오므로 직접 입력 이벤트도 감시한다.
+// 다만 키를 누를 때마다 문서 전체를 변환하면 입력이 멈추므로, 입력이 멈춘 뒤 한 번만,
+// 그사이 Vditor 콜백이 이미 왔으면 건너뛴다.
 let inputTimer = 0;
 function scheduleInputCheck() {
+  const at = Date.now();
   clearTimeout(inputTimer);
-  inputTimer = setTimeout(onInput, 150);
+  inputTimer = setTimeout(() => {
+    if (vditorInputAt < at) onInput();
+  }, 1000);
 }
 
 function setContent(markdown) {
@@ -354,8 +367,7 @@ function updateTitle() {
   highlightActive();
 }
 
-function updateCount() {
-  const text = getValue();
+function updateCount(text = getValue()) {
   $("status-count").textContent = t("chars", { n: text.replace(/\s/g, "").length.toLocaleString() });
 }
 

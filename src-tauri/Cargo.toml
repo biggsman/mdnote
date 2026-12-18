@@ -1,6 +1,6 @@
 [package]
 name = "geuldam"
-version = "1.0.3"
+version = "1.0.4"
 description = "Typora-style Markdown editor"
 authors = ["Geuldam"]
 edition = "2021"

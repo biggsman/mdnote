@@ -397,3 +397,8 @@ html, body {
   flex-direction: column;
   justify-content: center;
 }
+
+/* 글담: 편집 화면(IR)에서는 Typora 처럼 제목의 # 표시를 숨긴다. (제목 단계는 왼쪽의 H1~H6 표시로 확인) */
+.vditor-ir .vditor-ir__marker--heading {
+  display: none !important;
+}
